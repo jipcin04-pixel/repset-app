@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0E1420" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>RepSet — 운동 기록</title>
+<style>
+  :root{
+    --bg:#0E1420; --surface:#171E2E; --surface-alt:#1F2740;
+    --steel:#2A3350; --steel-light:#3A4560; --text:#F4F5F7; --muted:#838DA3;
+    --rust:#FF6A3D; --moss:#34C759; --gold:#FFC542;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html{ -webkit-text-size-adjust: 100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    overscroll-behavior-y:none;
+  }
+  #app{ max-width:520px; margin:0 auto; min-height:100vh; min-height:100dvh; }
+  header{
+    padding:calc(env(safe-area-inset-top,0px) + 16px) 20px 0;
+    border-bottom:1px solid var(--steel); position:sticky; top:0; background:var(--bg); z-index:5;
+  }
+  .brand{ display:flex; align-items:baseline; gap:8px; margin-bottom:16px; }
+  .brand b{ font-size:20px; font-weight:800; letter-spacing:.02em; text-transform:uppercase; }
+  .brand span{ font-size:11px; color:var(--muted); letter-spacing:.08em; }
+  nav{ display:flex; gap:4px; }
+  nav button{
+    background:none; border:none; border-bottom:2px solid transparent; color:var(--muted);
+    padding:12px 14px; font-size:13px; font-weight:700; letter-spacing:.03em; cursor:pointer;
+    min-height:44px; flex:1;
+  }
+  nav button.active{ color:var(--text); border-bottom-color:var(--rust); }
+  main{ padding:20px; padding-bottom:calc(env(safe-area-inset-bottom,0px) + 32px); }
+  .muted{ color:var(--muted); font-size:13px; }
+  .label{ font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:700; }
+  .num{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-variant-numeric:tabular-nums; font-weight:600; }
+  input[type=text], input[type=number], select, textarea{
+    background:var(--surface-alt); border:1px solid var(--steel-light); border-radius:12px; color:var(--text);
+    padding:11px 12px; font-size:16px; outline:none; font-family:inherit; min-height:44px;
+  }
+  input[type=number]{ text-align:center; font-weight:700; }
+  textarea{ min-height:auto; }
+  input.prefilled{ color:var(--muted); opacity:.6; }
+  button{ font-family:inherit; }
+  .btn-primary{
+    background:var(--rust); color:var(--text); border:none; border-radius:14px; padding:12px 18px;
+    font-weight:700; font-size:14px; letter-spacing:.04em; cursor:pointer; display:inline-flex; align-items:center; gap:6px;
+    min-height:44px; justify-content:center;
+  }
+  .btn-primary.moss{ background:var(--moss); }
+  .btn-primary.gold{ background:var(--gold); color:#1A1A1A; }
+  .btn-primary:disabled{ background:var(--steel); opacity:.6; cursor:default; }
+  .btn-ghost{
+    background:transparent; border:1px solid var(--steel-light); color:var(--text); border-radius:14px;
+    padding:12px 18px; font-size:14px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;
+    min-height:44px; justify-content:center;
+  }
+  .icon-btn{ background:none; border:none; color:var(--muted); cursor:pointer; padding:10px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; min-width:40px; min-height:40px; }
+  .icon-btn:hover{ background:var(--surface-alt); }
+  .icon-btn.danger{ color:var(--rust); }
+  .card{ background:var(--surface); border:1px solid var(--steel); border-radius:16px; padding:14px 16px; cursor:pointer; }
+  .card-row{ display:flex; justify-content:space-between; align-items:center; }
+  .stack{ display:flex; flex-direction:column; gap:8px; }
+  .row-gap{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .set-row{ display:flex; align-items:center; gap:8px; }
+  .set-row input[type=number]{ width:64px; }
+  .plate-stack{ display:flex; align-items:flex-end; gap:2px; height:26px; }
+  .plate{ border-radius:2px; opacity:.9; }
+  .badge-pr{ display:flex; align-items:center; gap:6px; color:var(--gold); font-size:13px; font-weight:700; margin-bottom:10px; }
+  .modal-overlay{ position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; }
+  .modal{ background:var(--surface); border:1px solid var(--steel); border-radius:18px; width:400px; max-width:100%; max-height:85vh; overflow-y:auto; padding:20px; }
+  .split-chip{ display:flex; justify-content:space-between; align-items:center; }
+  .mode-toggle{ display:flex; gap:6px; margin-bottom:10px; }
+  .mode-toggle button{ flex:1; border-radius:10px; padding:7px 0; font-size:12px; font-weight:700; cursor:pointer; background:transparent; border:1px solid var(--steel-light); color:var(--text); }
+  .mode-toggle button.active-existing{ background:var(--rust); border-color:var(--rust); }
+  .mode-toggle button.active-new{ background:var(--moss); border-color:var(--moss); }
+  .dashed-btn{ background:transparent; border:1px dashed var(--steel-light); color:var(--muted); border-radius:12px; padding:8px 10px; width:100%; cursor:pointer; font-size:12px; }
+  .stat-card{ background:var(--surface); border:1px solid var(--steel); border-radius:14px; padding:12px 16px; min-width:120px; }
+  .stat-grid{ display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
+  svg.chart{ width:100%; height:180px; }
+
+  @media (max-width: 480px){
+    main{ padding:16px; padding-bottom:calc(env(safe-area-inset-bottom,0px) + 28px); }
+    .modal-overlay{ align-items:flex-end; padding:0; }
+    .modal{
+      width:100%; max-width:100%; border-radius:20px 20px 0 0; max-height:88vh;
+      padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 18px);
+    }
+    .set-row input[type=number]{ width:58px; }
+    .brand b{ font-size:18px; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ---------- storage (free, on-device only) ---------- */
+const STORAGE_KEY = "logplate-data-v1";
+function loadDB(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { splits: [] }; }
+  catch { return { splits: [] }; }
+}
+function saveDB(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); }
+
+/* ---------- helpers ---------- */
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const todayStr = () => new Date().toISOString().slice(0,10);
+const fmtDate = (d) => { const dt = new Date(d+"T00:00:00"); return `${dt.getMonth()+1}.${dt.getDate()}`; };
+const epley1RM = (w,r) => r<=1 ? w : Math.round(w*(1+r/30));
+function findExercise(exId){
+  for (const s of DB.splits){ const ex = s.exercises.find(e=>e.id===exId); if (ex) return { split:s, exercise:ex }; }
+  return null;
+}
+function lastSession(ex){ return ex.history.length ? ex.history[ex.history.length-1] : null; }
+function appendSession(ex, sets, date){
+  ex.history = ex.history.filter(h=>h.date!==date);
+  ex.history.push({ date, sets });
+  saveDB();
+}
+function plateStackHTML(weight){
+  let remaining = Math.max(0, Math.round((weight||0)/2.5)*2.5);
+  const sizes = [25,20,15,10,5,2.5];
+  const colors = {25:"var(--rust)",20:"var(--gold)",15:"var(--moss)",10:"var(--steel-light)",5:"var(--muted)",2.5:"var(--steel)"};
+  let out = '<div class="plate-stack"><div style="width:3px;height:22px;background:var(--steel-light);border-radius:1px"></div>';
+  let count=0;
+  for (const s of sizes){
+    while (remaining>=s && count<8){
+      out += `<div class="plate" title="${s}kg" style="width:${6+s/3}px;height:${Math.min(8+s,26)}px;background:${colors[s]}"></div>`;
+      remaining -= s; count++;
+    }
+  }
+  return out + "</div>";
+}
+
+/* ---------- global state ---------- */
+let DB = loadDB();
+let ui = {
+  tab: "today",
+  todayPickedSplitId: null,
+  todayBlocks: [],
+  splitView: { mode: "list", splitId: null },
+  statsExerciseId: null,
+  modal: null, // { type:'exerciseLog', exerciseId } etc
+};
+
+/* ---------- render root ---------- */
+function render(){
+  const root = document.getElementById("app");
+  root.innerHTML = `
+    <header>
+      <div class="brand"><b>RepSet</b><span>점진적 과부화 기록 · 로컬 저장</span></div>
+      <nav>
+        <button data-tab="today" class="${ui.tab==='today'?'active':''}">오늘의 운동</button>
+        <button data-tab="splits" class="${ui.tab==='splits'?'active':''}">분할</button>
+        <button data-tab="stats" class="${ui.tab==='stats'?'active':''}">통계</button>
+      </nav>
+    </header>
+    <main id="tabContent"></main>
+  `;
+  root.querySelectorAll("nav button").forEach(b=>{
+    b.onclick = () => { ui.tab = b.dataset.tab; if (ui.tab==='splits') ui.splitView = ui.splitView.mode==='detail'?ui.splitView:{mode:'list',splitId:null}; render(); };
+  });
+  const content = document.getElementById("tabContent");
+  if (ui.tab==="today") content.innerHTML = renderToday();
+  if (ui.tab==="splits") content.innerHTML = renderSplits();
+  if (ui.tab==="stats") content.innerHTML = renderStats();
+  wireTabEvents();
+  if (ui.modal) renderModal();
+}
+
+/* ================= TODAY TAB ================= */
+function makeEmptyBlock(split){
+  return {
+    localId: uid(),
+    mode: split.exercises.length>0 ? "existing" : "new",
+    exerciseId: split.exercises[0]?.id || "",
+    newName: "",
+    sets: [{ weight:"", reps:"", prefilled:false }],
+  };
+}
+function renderToday(){
+  if (DB.splits.length===0){
+    return `<div class="muted">아직 분할이 없어요. 먼저 <a href="#" id="gotoSplits" style="color:var(--rust);font-weight:700;text-decoration:none">분할 탭</a>에서 분할(예: 밀기/당기기/하체)을 만들어주세요.</div>`;
+  }
+  if (!ui.todayPickedSplitId){
+    return `
+      <div class="muted" style="margin-bottom:14px">오늘 어떤 분할을 하시나요?</div>
+      <div class="stack">
+        ${DB.splits.map(s=>`
+          <div class="card card-row" data-pick-split="${s.id}">
+            <div><div style="font-weight:800;font-size:15px">${esc(s.name)}</div>
+            <div class="muted" style="margin-top:2px">종목 ${s.exercises.length}개</div></div>
+            <span class="muted">›</span>
+          </div>`).join("")}
+      </div>`;
+  }
+  const split = DB.splits.find(s=>s.id===ui.todayPickedSplitId);
+  if (!split){ ui.todayPickedSplitId=null; return renderToday(); }
+  if (ui.todayBlocks.length===0) ui.todayBlocks = [makeEmptyBlock(split)];
+
+  return `
+    <div style="display:flex;align-items:center;gap:4px;color:var(--muted);cursor:pointer;font-size:13px;margin-bottom:4px" id="changeSplit">‹ 분할 다시 선택</div>
+    <div style="font-size:19px;font-weight:800;margin-bottom:14px">${esc(split.name)}</div>
+    <div class="stack" style="margin-bottom:16px" id="blocksWrap">
+      ${ui.todayBlocks.map((b,bi)=>renderBlock(split,b,bi)).join("")}
+    </div>
+    <div class="row-gap">
+      <button class="btn-ghost" id="addBlock">+ 종목 추가</button>
+      <button class="btn-primary" id="saveToday">오늘 기록 저장</button>
+    </div>
+  `;
+}
+function renderBlock(split, b, bi){
+  return `
+  <div class="card" style="cursor:default" data-block="${b.localId}">
+    <div class="mode-toggle">
+      <button class="${b.mode==='existing'?'active-existing':''}" data-mode="existing" data-block="${b.localId}" ${split.exercises.length===0?'disabled style="opacity:.4"':''}>이전 종목 선택</button>
+      <button class="${b.mode==='new'?'active-new':''}" data-mode="new" data-block="${b.localId}">새 종목</button>
+      <button class="icon-btn danger" data-remove-block="${b.localId}">✕</button>
+    </div>
+    ${b.mode==='existing' ? `
+      <select data-select-exercise="${b.localId}" style="width:100%;margin-bottom:10px">
+        ${split.exercises.map(e=>`<option value="${e.id}" ${e.id===b.exerciseId?'selected':''}>${esc(e.name)}</option>`).join("")}
+      </select>
+    ` : `
+      <input type="text" placeholder="새 종목 이름 (예: 벤치프레스)" data-new-name="${b.localId}" value="${esc(b.newName)}" style="width:100%;margin-bottom:10px;box-sizing:border-box" />
+    `}
+    <div class="stack" style="margin-bottom:8px" data-sets="${b.localId}">
+      ${b.sets.map((s,si)=>`
+        <div class="set-row">
+          <span class="muted" style="width:14px;font-size:11px">${si+1}</span>
+          <input type="number" placeholder="kg" class="${s.prefilled?'prefilled':''}" value="${s.weight}" data-set-field="weight" data-block="${b.localId}" data-set-idx="${si}" />
+          <span class="muted" style="font-size:12px">kg ×</span>
+          <input type="number" placeholder="회" class="${s.prefilled?'prefilled':''}" value="${s.reps}" data-set-field="reps" data-block="${b.localId}" data-set-idx="${si}" />
+          <span class="muted" style="font-size:12px">회</span>
+          ${s.prefilled?'<span class="muted" style="font-size:10px;font-style:italic">지난번</span>':''}
+          ${plateStackHTML(parseFloat(s.weight)||0)}
+          <div style="flex:1"></div>
+          <button class="icon-btn danger" data-remove-set="${b.localId}" data-set-idx="${si}">✕</button>
+        </div>
+      `).join("")}
+    </div>
+    <button class="dashed-btn" data-add-set="${b.localId}">+ 세트 추가</button>
+  </div>`;
+}
+
+function findBlock(localId){ return ui.todayBlocks.find(b=>b.localId===localId); }
+
+function wireTodayEvents(split){
+  const gs = document.getElementById("gotoSplits");
+  if (gs) gs.onclick = (e)=>{ e.preventDefault(); ui.tab="splits"; render(); };
+
+  document.querySelectorAll("[data-pick-split]").forEach(el=>{
+    el.onclick = () => { ui.todayPickedSplitId = el.dataset.pickSplit; ui.todayBlocks = []; render(); };
+  });
+
+  const cs = document.getElementById("changeSplit");
+  if (cs) cs.onclick = () => { ui.todayPickedSplitId = null; ui.todayBlocks = []; render(); };
+
+  const ab = document.getElementById("addBlock");
+  if (ab) ab.onclick = () => { ui.todayBlocks.push(makeEmptyBlock(split)); render(); };
+
+  const st = document.getElementById("saveToday");
+  if (st) st.onclick = () => saveTodaySession(split);
+
+  document.querySelectorAll("[data-mode]").forEach(el=>{
+    el.onclick = () => {
+      const b = findBlock(el.dataset.block);
+      if (!b) return;
+      if (el.dataset.mode === "existing"){
+        if (split.exercises[0]){
+          b.exerciseId = split.exercises[0].id;
+          b.mode = "existing";
+          const ex = split.exercises.find(e=>e.id===b.exerciseId);
+          const last = lastSession(ex);
+          b.sets = last ? last.sets.map(s=>({weight:String(s.weight),reps:String(s.reps),prefilled:true})) : [{weight:"",reps:"",prefilled:false}];
+        }
+      } else {
+        b.mode = "new";
+        b.sets = [{weight:"",reps:"",prefilled:false}];
+      }
+      render();
+    };
+  });
+
+  document.querySelectorAll("[data-remove-block]").forEach(el=>{
+    el.onclick = () => { ui.todayBlocks = ui.todayBlocks.filter(b=>b.localId!==el.dataset.removeBlock); render(); };
+  });
+
+  document.querySelectorAll("[data-select-exercise]").forEach(el=>{
+    el.onchange = () => {
+      const b = findBlock(el.dataset.selectExercise);
+      if (!b) return;
+      b.exerciseId = el.value;
+      const ex = split.exercises.find(e=>e.id===el.value);
+      const last = ex ? lastSession(ex) : null;
+      b.sets = last ? last.sets.map(s=>({weight:String(s.weight),reps:String(s.reps),prefilled:true})) : [{weight:"",reps:"",prefilled:false}];
+      render();
+    };
+  });
+
+  document.querySelectorAll("[data-new-name]").forEach(el=>{
+    el.oninput = () => { const b = findBlock(el.dataset.newName); if (b) b.newName = el.value; };
+  });
+
+  document.querySelectorAll("[data-set-field]").forEach(el=>{
+    el.oninput = () => {
+      const b = findBlock(el.dataset.block);
+      if (!b) return;
+      const idx = parseInt(el.dataset.setIdx,10);
+      b.sets[idx][el.dataset.setField] = el.value;
+      b.sets[idx].prefilled = false;
+      el.classList.remove("prefilled");
+      const sibling = el.parentElement.querySelector(el.dataset.setField==="weight" ? '[data-set-field="reps"]' : '[data-set-field="weight"]');
+      if (sibling) sibling.classList.remove("prefilled");
+    };
+  });
+
+  document.querySelectorAll("[data-add-set]").forEach(el=>{
+    el.onclick = () => {
+      const b = findBlock(el.dataset.addSet);
+      if (!b) return;
+      const lastSet = b.sets[b.sets.length-1];
+      b.sets.push({ weight:lastSet?.weight||"", reps:lastSet?.reps||"", prefilled:false });
+      render();
+    };
+  });
+
+  document.querySelectorAll("[data-remove-set]").forEach(el=>{
+    el.onclick = () => {
+      const b = findBlock(el.dataset.removeSet);
+      if (!b) return;
+      const idx = parseInt(el.dataset.setIdx,10);
+      b.sets = b.sets.filter((_,i)=>i!==idx);
+      render();
+    };
+  });
+}
+
+function saveTodaySession(split){
+  const today = todayStr();
+  let anySaved = false;
+  for (const b of ui.todayBlocks){
+    const validSets = b.sets.map(s=>({weight:parseFloat(s.weight),reps:parseInt(s.reps,10)})).filter(s=>s.weight>0 && s.reps>0);
+    if (validSets.length===0) continue;
+    let exercise;
+    if (b.mode==="new"){
+      if (!b.newName.trim()) continue;
+      exercise = split.exercises.find(e=>e.name.trim().toLowerCase()===b.newName.trim().toLowerCase());
+      if (!exercise){
+        exercise = { id: uid(), name: b.newName.trim(), history: [] };
+        split.exercises.push(exercise);
+      }
+    } else {
+      exercise = split.exercises.find(e=>e.id===b.exerciseId);
+    }
+    if (!exercise) continue;
+    appendSession(exercise, validSets, today);
+    anySaved = true;
+  }
+  if (anySaved){
+    ui.todayPickedSplitId = null;
+    ui.todayBlocks = [];
+    ui.splitView = { mode:"detail", splitId: split.id };
+    ui.tab = "splits";
+  }
+  render();
+}
+
+/* ================= SPLITS TAB ================= */
+function renderSplits(){
+  if (ui.splitView.mode==="detail" && ui.splitView.splitId){
+    const split = DB.splits.find(s=>s.id===ui.splitView.splitId);
+    if (!split){ ui.splitView = {mode:"list",splitId:null}; return renderSplits(); }
+    return renderSplitDetail(split);
+  }
+  return renderSplitList();
+}
+function renderSplitList(){
+  return `
+    <div class="row-gap" style="margin-bottom:18px">
+      <input type="text" id="newSplitName" placeholder="분할 이름 (예: 가슴/삼두)" style="flex:1" />
+      <button class="btn-primary" id="addSplitBtn">+ 분할 추가</button>
+    </div>
+    ${DB.splits.length===0 ? `<div class="muted">아직 분할이 없어요. 위에서 첫 분할을 만들어보세요.</div>` : ""}
+    <div class="stack">
+      ${DB.splits.map(s=>{
+        let latest = null;
+        s.exercises.forEach(ex=>{ const l = lastSession(ex); if (l && (!latest || l.date>latest)) latest = l.date; });
+        return `
+        <div class="card card-row" data-open-split="${s.id}">
+          <div><div style="font-weight:800;font-size:15px">${esc(s.name)}</div>
+          <div class="muted" style="margin-top:2px">종목 ${s.exercises.length}개${latest?` · 최근 ${fmtDate(latest)}`:''}</div></div>
+          <div class="row-gap">
+            <button class="icon-btn danger" data-delete-split="${s.id}">🗑</button>
+            <span class="muted">›</span>
+          </div>
+        </div>`;
+      }).join("")}
+    </div>
+  `;
+}
+function renderSplitDetail(split){
+  return `
+    <div style="display:flex;align-items:center;gap:4px;color:var(--muted);cursor:pointer;font-size:13px;margin-bottom:12px" id="backToList">‹ 분할 목록</div>
+    <div class="card-row" style="margin-bottom:16px">
+      <span style="font-size:19px;font-weight:800">${esc(split.name)}</span>
+      <button class="btn-ghost" id="openQuickLog" data-split="${split.id}" style="padding:8px 14px;border-radius:20px">📋 메모 붙여넣기</button>
+    </div>
+    <div class="row-gap" style="margin-bottom:16px">
+      <input type="text" id="newExName" placeholder="종목 이름 (예: 벤치프레스)" style="flex:1" />
+      <button class="btn-primary moss" id="addExerciseBtn" data-split="${split.id}">+ 종목 추가</button>
+    </div>
+    <div class="stack">
+      ${split.exercises.map(ex=>{
+        const last = lastSession(ex);
+        return `
+        <div class="card card-row" data-open-exercise="${ex.id}">
+          <div><div style="font-weight:700;font-size:14px">${esc(ex.name)}</div>
+          <div class="muted" style="margin-top:2px">${last?`${fmtDate(last.date)} · ${last.sets.map(s=>`${s.weight}kg×${s.reps}`).join(", ")}`:'기록 없음'}</div></div>
+          <div class="row-gap">
+            <button class="icon-btn danger" data-delete-exercise="${ex.id}" data-split="${split.id}">🗑</button>
+            <span class="muted">›</span>
+          </div>
+        </div>`;
+      }).join("")}
+      ${split.exercises.length===0 ? `<div class="muted" style="padding:8px 2px">이 분할에 종목이 없어요. 위에서 추가하세요.</div>` : ""}
+    </div>
+  `;
+}
+function wireSplitEvents(){
+  const backBtn = document.getElementById("backToList");
+  if (backBtn) backBtn.onclick = () => { ui.splitView = {mode:"list",splitId:null}; render(); };
+
+  const qlBtn = document.getElementById("openQuickLog");
+  if (qlBtn) qlBtn.onclick = () => {
+    quickLogDraft = { splitId: qlBtn.dataset.split, stage: "input", text: "", rows: [] };
+    ui.modal = { type: "quickLog" };
+    render();
+  };
+
+  const addSplitBtn = document.getElementById("addSplitBtn");
+  if (addSplitBtn) addSplitBtn.onclick = () => {
+    const input = document.getElementById("newSplitName");
+    const name = input.value.trim();
+    if (!name) return;
+    DB.splits.push({ id: uid(), name, exercises: [] });
+    saveDB(); render();
+  };
+
+  document.querySelectorAll("[data-open-split]").forEach(el=>{
+    el.onclick = () => { ui.splitView = { mode:"detail", splitId: el.dataset.openSplit }; render(); };
+  });
+  document.querySelectorAll("[data-delete-split]").forEach(el=>{
+    el.onclick = (e) => {
+      e.stopPropagation();
+      if (!confirm("이 분할과 안의 모든 종목 기록을 삭제할까요?")) return;
+      DB.splits = DB.splits.filter(s=>s.id!==el.dataset.deleteSplit);
+      saveDB(); render();
+    };
+  });
+
+  const addExBtn = document.getElementById("addExerciseBtn");
+  if (addExBtn) addExBtn.onclick = () => {
+    const input = document.getElementById("newExName");
+    const name = input.value.trim();
+    if (!name) return;
+    const split = DB.splits.find(s=>s.id===addExBtn.dataset.split);
+    split.exercises.push({ id: uid(), name, history: [] });
+    saveDB(); render();
+  };
+  document.querySelectorAll("[data-open-exercise]").forEach(el=>{
+    el.onclick = () => { ui.modal = { type:"exerciseLog", exerciseId: el.dataset.openExercise }; render(); };
+  });
+  document.querySelectorAll("[data-delete-exercise]").forEach(el=>{
+    el.onclick = (e) => {
+      e.stopPropagation();
+      if (!confirm("이 종목과 기록을 삭제할까요?")) return;
+      const split = DB.splits.find(s=>s.id===el.dataset.split);
+      split.exercises = split.exercises.filter(x=>x.id!==el.dataset.deleteExercise);
+      saveDB(); render();
+    };
+  });
+}
+
+/* ================= EXERCISE LOG MODAL ================= */
+let modalDraft = null; // { exerciseId, sets: [...] }
+let quickLogDraft = null; // { splitId, stage, text, rows }
+function renderModal(){
+  const overlay = document.createElement("div");
+  overlay.className = "modal-overlay";
+  overlay.id = "modalOverlay";
+
+  if (ui.modal.type === "exerciseLog"){
+    const found = findExercise(ui.modal.exerciseId);
+    if (!found){ ui.modal = null; return; }
+    const { exercise } = found;
+    const last = lastSession(exercise);
+    if (!modalDraft || modalDraft.exerciseId !== exercise.id){
+      modalDraft = {
+        exerciseId: exercise.id,
+        sets: last ? last.sets.map(s=>({weight:String(s.weight),reps:String(s.reps)})) : [{weight:"",reps:""}],
+      };
+    }
+    const bestPrev1RM = exercise.history.reduce((best,h)=>Math.max(best,...h.sets.map(s=>epley1RM(s.weight,s.reps))),0);
+    const currentBest1RM = modalDraft.sets.reduce((best,s)=>{
+      const w=parseFloat(s.weight), r=parseFloat(s.reps);
+      return (w>0&&r>0) ? Math.max(best, epley1RM(w,r)) : best;
+    },0);
+    const isPR = bestPrev1RM>0 && currentBest1RM>bestPrev1RM;
+
+    overlay.innerHTML = `
+      <div class="modal">
+        <div class="card-row" style="margin-bottom:4px">
+          <span style="font-size:17px;font-weight:800">${esc(exercise.name)}</span>
+          <button class="icon-btn" id="closeModal">✕</button>
+        </div>
+        ${last
+          ? `<div class="muted" style="margin-bottom:14px">지난 기록 (${fmtDate(last.date)}): ${last.sets.map(s=>`${s.weight}kg×${s.reps}`).join(", ")}</div>`
+          : `<div class="muted" style="margin-bottom:14px">첫 기록이에요. 무게와 횟수를 입력하세요.</div>`}
+        <div class="stack" style="margin-bottom:12px" id="modalSets">
+          ${modalDraft.sets.map((s,i)=>`
+            <div class="set-row">
+              <span class="muted" style="width:18px;font-size:12px">${i+1}</span>
+              <input type="number" placeholder="kg" value="${s.weight}" data-modal-set="weight" data-idx="${i}" />
+              <span class="muted" style="font-size:12px">kg ×</span>
+              <input type="number" placeholder="회" value="${s.reps}" data-modal-set="reps" data-idx="${i}" />
+              <span class="muted" style="font-size:12px">회</span>
+              ${plateStackHTML(parseFloat(s.weight)||0)}
+              <div style="flex:1"></div>
+              <button class="icon-btn danger" data-modal-remove-set="${i}">✕</button>
+            </div>
+          `).join("")}
+        </div>
+        <button class="dashed-btn" id="modalAddSet" style="margin-bottom:14px">+ 세트 추가</button>
+        ${isPR ? `<div class="badge-pr">🏆 개인 최고 기록 경신 중! (예상 1RM ${currentBest1RM}kg)</div>` : ""}
+        <button class="btn-primary" id="modalSave">오늘 기록 저장</button>
+      </div>
+    `;
+  }
+
+  if (ui.modal.type === "quickLog"){
+    const split = DB.splits.find(s=>s.id===quickLogDraft.splitId);
+    if (!split){ ui.modal = null; return; }
+
+    if (quickLogDraft.stage === "input"){
+      overlay.innerHTML = `
+        <div class="modal">
+          <div class="card-row" style="margin-bottom:4px">
+            <span style="font-size:17px;font-weight:800">📋 메모 붙여넣기</span>
+            <button class="icon-btn" id="closeModal">✕</button>
+          </div>
+          <div class="muted" style="margin-bottom:6px"><b style="color:var(--text)">${esc(split.name)}</b> 분할에 기록돼요.</div>
+          <div class="muted" style="margin-bottom:14px;font-size:12px">
+            규칙 기반으로 분석해요 (AI 아님, 무료). "종목명 무게kg 횟수 횟수 횟수" 또는 "종목명 무게kg 10x3" 형식을 추천해요.
+          </div>
+          <textarea id="quickLogText" rows="6" style="width:100%;box-sizing:border-box;resize:vertical;margin-bottom:12px" placeholder="예)
+벤치프레스 60kg 10 8 8
+스쿼트 80kg 10x3
+랫풀다운 40kg 12,12,10">${esc(quickLogDraft.text)}</textarea>
+          <div id="quickLogError" style="color:var(--rust);font-size:12px;margin-bottom:10px"></div>
+          <button class="btn-primary gold" id="quickLogParse">분석하기</button>
+        </div>
+      `;
+    } else {
+      overlay.innerHTML = `
+        <div class="modal">
+          <div class="card-row" style="margin-bottom:4px">
+            <span style="font-size:17px;font-weight:800">📋 메모 붙여넣기</span>
+            <button class="icon-btn" id="closeModal">✕</button>
+          </div>
+          <div class="muted" style="margin-bottom:10px">내용을 확인하고 필요하면 수정한 뒤 저장하세요.</div>
+          <div class="stack" style="margin-bottom:14px" id="quickLogRows">
+            ${quickLogDraft.rows.map((row,ri)=>`
+              <div style="background:var(--surface-alt);border:1px solid var(--steel);border-radius:12px;padding:12px">
+                <div class="row-gap" style="margin-bottom:8px">
+                  <input type="text" value="${esc(row.name)}" data-qrow-name="${ri}" style="flex:1;font-weight:700" />
+                  <button class="icon-btn danger" data-qrow-remove="${ri}">🗑</button>
+                </div>
+                <div class="stack">
+                  ${row.sets.map((s,si)=>`
+                    <div class="set-row">
+                      <span class="muted" style="width:14px;font-size:11px">${si+1}</span>
+                      <input type="number" value="${s.weight}" data-qset-field="weight" data-qrow="${ri}" data-qset="${si}" />
+                      <span class="muted" style="font-size:12px">kg ×</span>
+                      <input type="number" value="${s.reps}" data-qset-field="reps" data-qrow="${ri}" data-qset="${si}" />
+                      <span class="muted" style="font-size:12px">회</span>
+                      <div style="flex:1"></div>
+                      <button class="icon-btn danger" data-qset-remove="${ri}" data-qset-idx="${si}">✕</button>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            `).join("")}
+            ${quickLogDraft.rows.length===0 ? `<div class="muted">분석된 항목이 없어요. 다시 붙여넣기를 눌러 형식을 확인해보세요.</div>` : ""}
+          </div>
+          <div class="row-gap">
+            <button class="btn-ghost" id="quickLogBack">‹ 다시 붙여넣기</button>
+            <button class="btn-primary" id="quickLogSave" ${quickLogDraft.rows.length===0?'disabled':''}>전체 저장</button>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+
+  document.body.appendChild(overlay);
+  overlay.onclick = (e) => { if (e.target === overlay) closeModal(); };
+  document.getElementById("closeModal").onclick = closeModal;
+
+  if (ui.modal.type === "exerciseLog"){
+    overlay.querySelectorAll("[data-modal-set]").forEach(el=>{
+      el.oninput = () => {
+        const idx = parseInt(el.dataset.idx,10);
+        modalDraft.sets[idx][el.dataset.modalSet] = el.value;
+        renderModalInPlace();
+      };
+    });
+    overlay.querySelectorAll("[data-modal-remove-set]").forEach(el=>{
+      el.onclick = () => { modalDraft.sets.splice(parseInt(el.dataset.modalRemoveSet,10),1); renderModalInPlace(); };
+    });
+    document.getElementById("modalAddSet").onclick = () => {
+      const last = modalDraft.sets[modalDraft.sets.length-1];
+      modalDraft.sets.push({ weight:last?.weight||"", reps:last?.reps||"" });
+      renderModalInPlace();
+    };
+    document.getElementById("modalSave").onclick = () => {
+      const found = findExercise(ui.modal.exerciseId);
+      if (!found) return;
+      const validSets = modalDraft.sets.map(s=>({weight:parseFloat(s.weight),reps:parseInt(s.reps,10)})).filter(s=>s.weight>0 && s.reps>0);
+      if (validSets.length===0) return;
+      appendSession(found.exercise, validSets, todayStr());
+      modalDraft = null;
+      closeModal();
+    };
+  }
+
+  if (ui.modal.type === "quickLog"){
+    if (quickLogDraft.stage === "input"){
+      const ta = document.getElementById("quickLogText");
+      ta.oninput = () => { quickLogDraft.text = ta.value; };
+      document.getElementById("quickLogParse").onclick = () => {
+        const rows = parseMemoText(quickLogDraft.text);
+        if (rows.length === 0){
+          document.getElementById("quickLogError").textContent = "메모에서 운동 기록을 찾지 못했어요. 종목명, 무게(kg), 횟수가 들어있는지 확인해주세요.";
+          return;
+        }
+        quickLogDraft.rows = rows;
+        quickLogDraft.stage = "preview";
+        renderModalInPlace();
+      };
+    } else {
+      overlay.querySelectorAll("[data-qrow-name]").forEach(el=>{
+        el.oninput = () => { quickLogDraft.rows[parseInt(el.dataset.qrowName,10)].name = el.value; };
+      });
+      overlay.querySelectorAll("[data-qrow-remove]").forEach(el=>{
+        el.onclick = () => { quickLogDraft.rows.splice(parseInt(el.dataset.qrowRemove,10),1); renderModalInPlace(); };
+      });
+      overlay.querySelectorAll("[data-qset-field]").forEach(el=>{
+        el.oninput = () => {
+          const ri = parseInt(el.dataset.qrow,10), si = parseInt(el.dataset.qset,10);
+          quickLogDraft.rows[ri].sets[si][el.dataset.qsetField] = el.value;
+        };
+      });
+      overlay.querySelectorAll("[data-qset-remove]").forEach(el=>{
+        el.onclick = () => {
+          const ri = parseInt(el.dataset.qsetRemove,10), si = parseInt(el.dataset.qsetIdx,10);
+          quickLogDraft.rows[ri].sets.splice(si,1);
+          renderModalInPlace();
+        };
+      });
+      const backBtn = document.getElementById("quickLogBack");
+      if (backBtn) backBtn.onclick = () => { quickLogDraft.stage = "input"; renderModalInPlace(); };
+      const saveBtn = document.getElementById("quickLogSave");
+      if (saveBtn) saveBtn.onclick = () => {
+        const split = DB.splits.find(s=>s.id===quickLogDraft.splitId);
+        if (!split) return;
+        const today = todayStr();
+        for (const row of quickLogDraft.rows){
+          const validSets = row.sets.map(s=>({weight:parseFloat(s.weight),reps:parseInt(s.reps,10)})).filter(s=>s.weight>0 && s.reps>0);
+          if (validSets.length===0) continue;
+          let exercise = split.exercises.find(e=>e.name.trim().toLowerCase()===row.name.trim().toLowerCase());
+          if (!exercise){
+            exercise = { id: uid(), name: row.name.trim(), history: [] };
+            split.exercises.push(exercise);
+          }
+          appendSession(exercise, validSets, today);
+        }
+        quickLogDraft = null;
+        closeModal();
+      };
+    }
+  }
+}
+function renderModalInPlace(){
+  const old = document.getElementById("modalOverlay");
+  if (old) old.remove();
+  renderModal();
+}
+function closeModal(){
+  const old = document.getElementById("modalOverlay");
+  if (old) old.remove();
+  modalDraft = null;
+  quickLogDraft = null;
+  ui.modal = null;
+  render();
+}
+
+/* ================= STATS TAB ================= */
+function allExercisesFlat(){
+  return DB.splits.flatMap(s=>s.exercises.map(e=>({ ...e, splitName: s.name })));
+}
+function renderStats(){
+  const all = allExercisesFlat();
+  if (all.length===0) return `<div class="muted">분할 탭에서 종목을 먼저 등록하세요.</div>`;
+  if (!ui.statsExerciseId) ui.statsExerciseId = all[0].id;
+  const ex = all.find(e=>e.id===ui.statsExerciseId) || all[0];
+  const hist = ex.history || [];
+
+  let body;
+  if (hist.length===0){
+    body = `<div class="muted">아직 기록이 없어요. 오늘의 운동 탭에서 기록을 저장해보세요.</div>`;
+  } else {
+    const chartData = hist.map(h=>({
+      date: fmtDate(h.date),
+      maxWeight: Math.max(...h.sets.map(s=>s.weight)),
+      volume: h.sets.reduce((sum,s)=>sum+s.weight*s.reps,0),
+      est1rm: Math.max(...h.sets.map(s=>epley1RM(s.weight,s.reps))),
+    }));
+    const first = chartData[0], latest = chartData[chartData.length-1];
+    body = `
+      <div class="stat-grid">
+        <div class="stat-card"><div class="label">세션 수</div><div class="num" style="font-size:20px">${hist.length}</div><span class="muted" style="font-size:12px">회</span></div>
+        <div class="stat-card"><div class="label">최고 예상 1RM</div><div class="num" style="font-size:20px;color:var(--gold)">${Math.max(...chartData.map(d=>d.est1rm))}</div><span class="muted" style="font-size:12px">kg</span></div>
+        <div class="stat-card"><div class="label">최대중량 변화</div><div class="num" style="font-size:20px;color:var(--rust)">${first.maxWeight} → ${latest.maxWeight}</div><span class="muted" style="font-size:12px">kg</span></div>
+      </div>
+      <div class="label">세션별 최대 중량 (kg)</div>
+      <div style="margin-top:8px;margin-bottom:20px">${lineChartSVG(chartData.map(d=>d.maxWeight), chartData.map(d=>d.date), "var(--rust)")}</div>
+      <div class="label">세션별 총 볼륨 (kg × 회)</div>
+      <div style="margin-top:8px">${lineChartSVG(chartData.map(d=>d.volume), chartData.map(d=>d.date), "var(--moss)")}</div>
+    `;
+  }
+
+  return `
+    <select id="statsSelect" style="margin-bottom:18px">
+      ${all.map(e=>`<option value="${e.id}" ${e.id===ex.id?'selected':''}>${esc(e.splitName)} · ${esc(e.name)}</option>`).join("")}
+    </select>
+    ${body}
+  `;
+}
+function lineChartSVG(values, labels, color){
+  if (values.length===0) return "";
+  const w=480,h=180,pad=28;
+  const max = Math.max(...values), min = Math.min(...values, 0);
+  const range = max-min || 1;
+  const stepX = values.length>1 ? (w-pad*2)/(values.length-1) : 0;
+  const pts = values.map((v,i)=>{
+    const x = pad + i*stepX;
+    const y = h-pad - ((v-min)/range)*(h-pad*2);
+    return [x,y];
+  });
+  const path = pts.map((p,i)=>(i===0?"M":"L")+p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
+  const dots = pts.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="${color}"/>`).join("");
+  const labelEls = labels.map((l,i)=>`<text x="${pts[i][0].toFixed(1)}" y="${h-6}" font-size="10" fill="var(--muted)" text-anchor="middle">${l}</text>`).join("");
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="var(--steel)" />
+    <path d="${path}" fill="none" stroke="${color}" stroke-width="2" />
+    ${dots}${labelEls}
+  </svg>`;
+}
+function wireStatsEvents(){
+  const sel = document.getElementById("statsSelect");
+  if (sel) sel.onchange = () => { ui.statsExerciseId = sel.value; render(); };
+}
+
+/* ---------- rule-based memo parser (no AI, no cost) ---------- */
+function parseMemoText(text){
+  const lines = text.split("\n").map(l=>l.trim()).filter(Boolean);
+  const rows = [];
+  for (const line of lines){
+    let weight = null, nameStr = "", restStr = "";
+    const kgMatch = line.match(/(\d+(?:[.,]\d+)?)\s*kg/i);
+    if (kgMatch){
+      weight = parseFloat(kgMatch[1].replace(",", "."));
+      nameStr = line.slice(0, kgMatch.index).trim();
+      restStr = line.slice(kgMatch.index + kgMatch[0].length).trim();
+    } else {
+      const tokens = line.split(/\s+/);
+      const numIdx = tokens.findIndex(t=>/^\d+(?:[.,]\d+)?$/.test(t));
+      if (numIdx === -1) continue; // can't find any weight-like number, skip this line
+      weight = parseFloat(tokens[numIdx].replace(",", "."));
+      nameStr = tokens.slice(0, numIdx).join(" ").trim();
+      restStr = tokens.slice(numIdx + 1).join(" ").trim();
+    }
+    if (!nameStr || !weight) continue;
+
+    let sets = [];
+    const xMatch = restStr.match(/(\d+)\s*[x×]\s*(\d+)/i);
+    const setMatch = restStr.match(/(\d+)\s*회\s*(\d+)\s*세트/);
+    if (xMatch){
+      const reps = parseInt(xMatch[1],10), count = parseInt(xMatch[2],10);
+      for (let i=0;i<count;i++) sets.push({ weight, reps });
+    } else if (setMatch){
+      const reps = parseInt(setMatch[1],10), count = parseInt(setMatch[2],10);
+      for (let i=0;i<count;i++) sets.push({ weight, reps });
+    } else {
+      const nums = restStr.match(/\d+/g);
+      if (nums) sets = nums.map(n=>({ weight, reps: parseInt(n,10) }));
+    }
+    if (sets.length === 0) continue;
+    rows.push({ name: nameStr, sets: sets.map(s=>({ weight:String(s.weight), reps:String(s.reps) })) });
+  }
+  return rows;
+}
+
+/* ---------- utils ---------- */
+function esc(str){ return String(str).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function wireTabEvents(){
+  if (ui.tab==="today"){
+    const split = ui.todayPickedSplitId ? DB.splits.find(s=>s.id===ui.todayPickedSplitId) : null;
+    wireTodayEvents(split);
+  }
+  if (ui.tab==="splits") wireSplitEvents();
+  if (ui.tab==="stats") wireStatsEvents();
+}
+
+render();
+</script>
+</body>
+</html>
